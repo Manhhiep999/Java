@@ -35,7 +35,7 @@ public class UserDAO {
             stmt.setString(2, user.getPassword());
             stmt.setString(3, user.getFullName());
             stmt.setString(4, user.getContact());
-            stmt.setString(6, user.getRole());
+            stmt.setString(5, user.getRole());
             stmt.executeUpdate();
         }catch(SQLException e){
             e.printStackTrace();

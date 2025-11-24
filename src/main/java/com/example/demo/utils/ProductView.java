@@ -30,7 +30,6 @@ public class ProductView{
         return searchField;
     }
 
-
     public static VBox createFilterButtons() {
         VBox filterBox = new VBox(10);
         filterBox.setPadding(new Insets(15));
@@ -60,51 +59,62 @@ public class ProductView{
         return filterBox;
     }
 
-
-    public static ScrollPane createProductGrid(List<SanPham> products) {
+    public static GridPane createProductGrid(List<SanPham> products, java.util.function.Consumer<SanPham> onItemClick) {
         GridPane productGrid = new GridPane();
         productGrid.setHgap(20);
         productGrid.setVgap(20);
         productGrid.setPadding(new Insets(20));
-
-
-        ScrollPane scrollPane = new ScrollPane(productGrid);
-        scrollPane.setFitToWidth(true);
-        scrollPane.setStyle("-fx-background-color: #4A7FA7;");
-
+        productGrid.setAlignment(Pos.CENTER);
 
         int col = 0;
         int row = 0;
         for (SanPham product : products) {
-            productGrid.add(createProductItem(product), col, row++);
-            if (row == 4){
-                row = 0;
-                col += 1;
+            if(product.getStatus().equals("Available")){
+                // Truyền lambda vào để xử lý action
+                productGrid.add(createProductItem(product, () -> onItemClick.accept(product)), col++, row);
+                if (col == 4){
+                    col = 0;
+                    row += 1;
+                }
             }
         }
-        return scrollPane;
+        return productGrid;
     }
 
-
-    public static VBox createProductItem(SanPham sanPham) {
+    public static VBox createProductItem(SanPham sanPham, Runnable onButtonClick) {
         VBox box = new VBox(5);
-        box.setAlignment(Pos.CENTER);
+        box.setPrefSize(220, 300);
+        box.setMaxSize(220, 300);
+        box.setMinSize(220, 300);
+        box.setAlignment(Pos.TOP_CENTER);
         box.setPadding(new Insets(10));
         box.setStyle("-fx-border-color: #ccc; -fx-border-radius: 5; -fx-background-radius: 5;");
 
+        // Image
         ImageView img = new ImageView(sanPham.getImage());
-        img.setFitWidth(120);
-        img.setFitHeight(120);
+        img.setFitWidth(200);
+        img.setFitHeight(200);
         img.setPreserveRatio(true);
 
+        // Labels
         Label nameLabel = new Label(sanPham.getProduct_name());
         nameLabel.setFont(Font.font(14));
 
-
-        Label priceLabel = new Label(String.valueOf(sanPham.getProduct_price()));
+        Label priceLabel = new Label("Giá: " + String.format("%,d", + sanPham.getProduct_price()) + "VNĐ");
         priceLabel.setFont(Font.font(13));
 
-        box.getChildren().addAll(img, nameLabel, priceLabel);
+        // Button
+        Button actionButton = new Button("Xem");
+        actionButton.setStyle("-fx-background-color: #1A3D63; -fx-text-fill: white");
+        actionButton.setOnAction(e -> onButtonClick.run());
+        VBox.setVgrow(actionButton, Priority.ALWAYS);
+        HBox buttonContainer = new HBox(actionButton);
+        buttonContainer.setAlignment(Pos.BOTTOM_LEFT); // Góc dưới trái
+        buttonContainer.setPadding(new Insets(5, 0, 0, 0));
+
+        // Add tất cả vào box
+        box.getChildren().addAll(img, nameLabel, priceLabel, buttonContainer);
+
         return box;
     }
 }

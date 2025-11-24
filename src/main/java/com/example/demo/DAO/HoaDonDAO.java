@@ -37,8 +37,8 @@ public class HoaDonDAO {
 
     // Thêm hóa đơn
     public static boolean addBill(HoaDon bill) {
-        String sql = "INSERT INTO Bill(bill_id, username, product_id, quantity, cost, status) " +
-                "VALUES (?, ?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO Bill(bill_id, username, product_id, quantity, status) " +
+                "VALUES (?, ?, ?, ?, ?)";
 
         try (Connection con = DatabaseConnection.getConnection();
              PreparedStatement stmt = con.prepareStatement(sql)) {
@@ -47,7 +47,7 @@ public class HoaDonDAO {
             stmt.setString(2, bill.getUsername());
             stmt.setString(3, bill.getProduct_id());
             stmt.setInt(4, bill.getQuantity());
-            stmt.setString(6, bill.getStatus());
+            stmt.setString(5, bill.getStatus());
 
             return stmt.executeUpdate() > 0;
 
