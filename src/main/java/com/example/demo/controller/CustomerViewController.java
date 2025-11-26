@@ -26,6 +26,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -55,7 +56,7 @@ public class CustomerViewController {
         btnDanhMuc.setOnAction(e -> {
             productList = SanPhamDAO.getAllProducts();
             handleProductView();
-            highlightFilterButtons(filterButtons, (Button) filterButtons.getChildren().getFirst());
+            highlightFilterButtons(filterButtons, (Button) filterButtons.getChildren().get(0));
         });
         btnGioHang.setOnAction(e -> handleGioHangView());
         btnDonHang.setOnAction(e -> handleDonHangView());
@@ -349,11 +350,179 @@ public class CustomerViewController {
         }
         handleGioHangView();
     }
+    private void showQRCode(HoaDon bill) {
+        String qrText =
+                "BILL:" + bill.getBill_id() +
+                        "|USER:" + bill.getUsername() +
+                        "|PRODUCT:" + bill.getProduct_id() +
+                        "|QTY:" + bill.getQuantity();
+
+        String filePath = com.example.demo.utils.QRCodeGenerator.generateQRCode(qrText, bill.getBill_id());
+
+        ImageView qrImg = new ImageView(new javafx.scene.image.Image(new File(filePath).toURI().toString()));
+        qrImg.setFitWidth(250);
+        qrImg.setFitHeight(250);
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("QR Thanh toán");
+        dialog.setHeaderText("Quét mã để thanh toán");
+
+        dialog.getDialogPane().setContent(qrImg);
+        dialog.getDialogPane().getButtonTypes().add(ButtonType.OK);
+        dialog.showAndWait();
+
+        HoaDonDAO.markAsPaid(bill.getBill_id());
+
+    }
+
+    private void showPaymentOptions(HoaDon bill) {
+
+        Dialog<ButtonType> dialog = new Dialog<>();
+        dialog.setTitle("Thanh toán");
+        dialog.setHeaderText("Chọn phương thức thanh toán");
+
+        ButtonType cashBtn = new ButtonType("Tiền mặt", ButtonBar.ButtonData.OK_DONE);
+        ButtonType qrBtn = new ButtonType("QR Code", ButtonBar.ButtonData.OK_DONE);
+        ButtonType cancelBtn = new ButtonType("Hủy", ButtonBar.ButtonData.CANCEL_CLOSE);
+
+        dialog.getDialogPane().getButtonTypes().addAll(cashBtn, qrBtn, cancelBtn);
+
+        dialog.showAndWait().ifPresent(type -> {
+
+            if (type == cashBtn) {
+                HoaDonDAO.markAsPaid(bill.getBill_id());
+                showAlert("Thanh toán", "Thanh toán tiền mặt thành công!");
+                handleDonHangView();
+            }
+            else if (type == qrBtn) {
+                showQRCode(bill);
+                HoaDonDAO.markAsPaid(bill.getBill_id());
+                showAlert("Thanh toán", "Thanh toán QR thành công!");
+                handleDonHangView();
+            }
+
+        });
+    }
+
+    private void showAlert(String title, String message) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setTitle(title);
+        alert.setHeaderText(null);
+        alert.setContentText(message);
+        alert.showAndWait();
+    }
+    private void cancelBill(HoaDon bill) {
+
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION);
+        confirm.setTitle("Hủy đơn hàng");
+        confirm.setHeaderText("Bạn có chắc muốn hủy đơn?");
+        confirm.setContentText("Mã hóa đơn: " + bill.getBill_id());
+
+        confirm.showAndWait().ifPresent(btn -> {
+            if (btn == ButtonType.OK) {
+
+                // Hoàn lại số lượng sản phẩm
+                SanPham sp = SanPhamDAO.getProductById(bill.getProduct_id());
+                int updatedQty = sp.getProduct_quantity() + bill.getQuantity();
+                SanPhamDAO.updateProductQuantity(bill.getProduct_id(), updatedQty);
+
+                // Xóa đơn hàng
+                if (HoaDonDAO.deleteBill(bill.getBill_id())) {
+                    showAlert("Thành công", "Đã hủy đơn hàng.");
+                } else {
+                    showAlert("Lỗi", "Không thể hủy đơn.");
+                }
+
+                handleDonHangView();
+            }
+        });
+    }
+
 
     private void handleDonHangView() {
+
         contentPane.getChildren().clear();
         highlightButtons(btnDonHang);
+
+        VBox root = new VBox(15);
+        root.setPadding(new Insets(15));
+
+        List<HoaDon> bills = HoaDonDAO.getUserBills(user.getUserName());
+
+        if (bills.isEmpty()) {
+            root.getChildren().add(new Label("❌ Bạn chưa có đơn hàng nào."));
+            contentPane.getChildren().add(root);
+            return;
+        }
+
+        for (HoaDon bill : bills) {
+
+            HBox box = new HBox(20);
+            box.setPadding(new Insets(15));
+            box.setStyle("-fx-background-color: #ffffff; -fx-background-radius: 12; -fx-border-color: #ccc;");
+
+            VBox info = new VBox(6);
+            info.getChildren().addAll(
+                    new Label("Mã hóa đơn: " + bill.getBill_id()),
+                    new Label("Sản phẩm: " + bill.getProduct_id()),
+                    new Label("Số lượng: " + bill.getQuantity()),
+                    new Label("Trạng thái: " + bill.getStatus())
+            );
+
+            VBox actions = new VBox(10);
+
+
+            if (bill.getStatus().equals("Approved")) {
+
+                Button payBtn = new Button("Thanh toán");
+                payBtn.setStyle("-fx-background-color:#176B87; -fx-text-fill:white;");
+                payBtn.setOnAction(e -> showPaymentOptions(bill));
+
+
+                Button cancelBtn = new Button("Hủy đơn");
+                cancelBtn.setStyle("-fx-background-color:#c62828; -fx-text-fill:white;");
+                cancelBtn.setOnAction(e -> cancelBill(bill));
+
+                actions.getChildren().addAll(payBtn, cancelBtn);
+            }
+
+            // Đơn đang chờ seller duyệt → khách cũng có thể hủy
+            else if (bill.getStatus().equals("Pending")) {
+
+                Label pending = new Label("Đang chờ người bán duyệt...");
+                pending.setStyle("-fx-text-fill:orange;");
+
+                Button cancelBtn = new Button("Hủy đơn");
+                cancelBtn.setStyle("-fx-background-color:#c62828; -fx-text-fill:white;");
+                cancelBtn.setOnAction(e -> cancelBill(bill));
+
+                actions.getChildren().addAll(pending, cancelBtn);
+            }
+
+            // Đơn bị seller từ chối
+            else if (bill.getStatus().equals("Denied")) {
+                Label denied = new Label("Đơn hàng đã bị từ chối ❌");
+                denied.setStyle("-fx-text-fill:red; -fx-font-weight:bold;");
+                actions.getChildren().add(denied);
+            }
+            else if (bill.getStatus().equals("Paid")) {
+                Label paid = new Label("Đã thanh toán ✔");
+                paid.setStyle("-fx-text-fill: green; -fx-font-weight: bold;");
+                actions.getChildren().add(paid);
+            }
+
+
+            box.getChildren().addAll(info, actions);
+            root.getChildren().add(box);
+        }
+
+        ScrollPane scroll = new ScrollPane(root);
+        scroll.setFitToWidth(true);
+
+        contentPane.getChildren().add(scroll);
     }
+
+
 
     // Log Out
     private void handleLogOut() {

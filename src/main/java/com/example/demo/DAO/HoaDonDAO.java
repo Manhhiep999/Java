@@ -74,4 +74,97 @@ public class HoaDonDAO {
         }
         return false;
     }
+    // Lấy hóa đơn theo người bán (seller)
+    public static List<HoaDon> getBillsForSeller(String sellerUsername) {
+        List<HoaDon> bills = new ArrayList<>();
+
+        String sql =
+                "SELECT b.bill_id, b.username, b.product_id, b.quantity, b.status " +
+                        "FROM Bill b JOIN product p ON b.product_id = p.product_id " +
+                        "WHERE p.username = ?";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement stmt = con.prepareStatement(sql)) {
+
+            stmt.setString(1, sellerUsername);
+            ResultSet rs = stmt.executeQuery();
+
+            while (rs.next()) {
+                bills.add(new HoaDon(
+                        rs.getString("bill_id"),
+                        rs.getString("username"),
+                        rs.getString("product_id"),
+                        rs.getInt("quantity"),
+                        rs.getString("status")
+                ));
+            }
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        return bills;
+    }
+
+    public static boolean deleteBill(String bill_id) {
+        String sql = "DELETE FROM Bill WHERE bill_id = ?";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement stmt = con.prepareStatement(sql)) {
+
+            stmt.setString(1, bill_id);
+            return stmt.executeUpdate() > 0;
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return false;
+    }
+    public static List<HoaDon> getPaidBillsForSeller(String seller) {
+        List<HoaDon> list = new ArrayList<>();
+
+        String sql =
+                "SELECT b.bill_id, b.username, b.product_id, b.quantity, b.status " +
+                        "FROM Bill b JOIN product p ON b.product_id = p.product_id " +
+                        "WHERE p.username = ? AND b.status = 'Paid'";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement stmt = con.prepareStatement(sql)) {
+
+            stmt.setString(1, seller);
+            ResultSet rs = stmt.executeQuery();
+
+            while (rs.next()) {
+                list.add(new HoaDon(
+                        rs.getString("bill_id"),
+                        rs.getString("username"),
+                        rs.getString("product_id"),
+                        rs.getInt("quantity"),
+                        rs.getString("status")
+                ));
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+
+        return list;
+    }
+
+    public static boolean markAsPaid(String bill_id) {
+        String sql = "UPDATE Bill SET status = 'Paid' WHERE bill_id = ?";
+
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement stmt = con.prepareStatement(sql)) {
+
+            stmt.setString(1, bill_id);
+            return stmt.executeUpdate() > 0;
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+            return false;
+        }
+    }
+
+
 }
